@@ -22,7 +22,6 @@ class TouchpadGestures(
     private var lastX = 0f
     private var lastY = 0f
     private var downAt = 0L
-    private var lastTapAt = 0L
     private var travelled = 0f
     private var dragging = false
     private var held = false
@@ -77,7 +76,6 @@ class TouchpadGestures(
         scrollLocked = false
         anchorId = -1
         moverId = -1
-        lastTapAt = 0L
     }
 
     fun place(px: Float, py: Float) {
@@ -108,13 +106,10 @@ class TouchpadGestures(
                 travelled = 0f; held = false; twoFingers = false; scrolled = false; secondWasTap = false
                 fingers = 1; pinching = false
                 anchorId = event.getPointerId(0); moverId = -1; holdDrag = false; scrollLocked = false
-                if (event.eventTime - lastTapAt < TouchTiming.DOUBLE_TAP_MS) {
-                    dragging = true
-                    listener.onButton(PointerGestures.BTN_LEFT, true, x, y)
-                } else {
-                    dragging = false
-                    handler.postDelayed(longPress, TouchTiming.HOLD_MS)
-                }
+                // suitaw: no tap-then-hold drag; a quick second stroke after a tap was turning into a double click.
+                // Drag with a long press instead.
+                dragging = false
+                handler.postDelayed(longPress, TouchTiming.HOLD_MS)
                 return true
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
@@ -260,9 +255,9 @@ class TouchpadGestures(
                             click(PointerGestures.BTN_RIGHT)
                         }
                     }
-                    !cancelled && travelled <= slopPx && event.eventTime - downAt < TouchTiming.TAP_MS -> {
+                    // suitaw: stricter tap so short repositioning strokes do not click.
+                    !cancelled && travelled <= slopPx * TAP_SLOPS && event.eventTime - downAt < TAP_MAX_MS -> {
                         click(PointerGestures.BTN_LEFT)
-                        lastTapAt = event.eventTime
                     }
                 }
                 dragging = false; held = false; twoFingers = false
@@ -279,6 +274,8 @@ class TouchpadGestures(
 
     companion object {
         private const val PINCH_SLOPS = 3f
+        private const val TAP_SLOPS = 0.5f
+        private const val TAP_MAX_MS = 180L
         private const val PINCH_STEP_PX = 60f
         private const val HOLD_DRAG_MOVER_SLOPS = 2f
         private const val HOLD_DRAG_ANCHOR_SLOPS = 0.5f
