@@ -2,7 +2,6 @@ package com.droiddeck.launcher.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.SystemClock
@@ -153,10 +152,8 @@ class BottomDesktopPanel(
         super.onAttachedToWindow()
         BottomDesktop.addListener(stateListener)
         BottomDesktop.setTextInputListener { focused ->
-            val tapped = SystemClock.uptimeMillis() - lastPressMs < TEXT_FIELD_TAP_MS
-            val hardKeyboard = resources.configuration.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
-            if (focused && tapped && !hardKeyboard && !keyboardHost.shown) keyboardHost.show()
-            else if (!focused && keyboardHost.shown) keyboardHost.hide()
+            // suitaw: only hide on blur; showing is left to the keyboard button.
+            if (!focused && keyboardHost.shown) keyboardHost.hide()
         }
         showState()
         post { if (!keyboardHost.shown) requestFocus() }

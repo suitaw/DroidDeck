@@ -4012,12 +4012,8 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback {
 
     private fun onDesktopTextField(focused: Boolean) {
         val host = keyboard
-        if (host != null && desktopTextInput()) {
-            val tapped = android.os.SystemClock.uptimeMillis() - lastUserPressMs < TEXT_FIELD_TAP_MS
-            if (focused && tapped && resumed && !pcKeyboardOpen &&
-                resources.configuration.hardKeyboardHidden != android.content.res.Configuration.HARDKEYBOARDHIDDEN_NO) host.show()
-            else if (!focused && host.shown) host.hide()
-        }
+        // suitaw: never pop the phone keyboard on focus; the floating keyboard button opens it on demand.
+        if (host != null && desktopTextInput() && !focused && host.shown) host.hide()
         updateDesktopKeyboardButton()
     }
 
