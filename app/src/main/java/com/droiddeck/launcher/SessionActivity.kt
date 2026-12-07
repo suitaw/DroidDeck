@@ -4005,21 +4005,35 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback {
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_BUTTON_RELEASE -> {
                 val quick = !touch || event.eventTime - event.downTime < android.view.ViewConfiguration.getLongPressTimeout()
-                if (!pressMoved && quick) lastUserPressMs = android.os.SystemClock.uptimeMillis()
+                if (!pressMoved && quick) {
+                    lastUserPressMs = android.os.SystemClock.uptimeMillis()
+                    // suitaw: a tap inside a window that is already typing (e.g. Konsole) opens the keyboard,
+                    // unless the tap moved focus away from the text field.
+                    window.decorView.postDelayed({ popKeyboardIfTyping() }, TAP_POP_DELAY_MS)
+                }
             }
         }
     }
 
     private fun onDesktopTextField(focused: Boolean) {
         val host = keyboard
-        // suitaw: never pop the phone keyboard on focus; the floating keyboard button opens it on demand.
-        if (host != null && desktopTextInput() && !focused && host.shown) host.hide()
+        // suitaw: pop only when the focus came right after a tap, so opening an app does not pop it.
+        val tapped = android.os.SystemClock.uptimeMillis() - lastUserPressMs < TEXT_FIELD_TAP_MS
+        if (focused && tapped) popKeyboardIfTyping()
+        else if (host != null && desktopTextInput() && !focused && host.shown) host.hide()
         updateDesktopKeyboardButton()
+    }
+
+    private fun popKeyboardIfTyping() {
+        val host = keyboard ?: return
+        if (desktopTextInput() && AgentGuest.desktopTextField && resumed && !pcKeyboardOpen && !host.shown &&
+            resources.configuration.hardKeyboardHidden != android.content.res.Configuration.HARDKEYBOARDHIDDEN_NO) host.show()
     }
 
     private fun updateDesktopKeyboardButton() {
         val button = desktopKeyboardButton ?: return
-        val show = desktopTextInput() && AgentGuest.desktopTextField && !pcKeyboardOpen &&
+        // suitaw: the floating button is gone; tapping the text field opens the keyboard instead.
+        val show = false && desktopTextInput() && AgentGuest.desktopTextField && !pcKeyboardOpen &&
             !(keyboard?.let { it.shown && (Build.VERSION.SDK_INT < 30 || it.imeShowing) } ?: false)
         val visibility = if (show) View.VISIBLE else View.GONE
         if (button.visibility == visibility) return
@@ -4954,7 +4968,8 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback {
         const val EXTRA_STEAMVR = "steamVr"
         const val EXTRA_REPAIR_RUNTIME = "repairRuntime"
         private const val LEAVE_TIMEOUT_MS = 1_500L
-        private const val TEXT_FIELD_TAP_MS = 1_000L
+        private const val TEXT_FIELD_TAP_MS = 400L
+        private const val TAP_POP_DELAY_MS = 300L
         private const val PAUSED_FRAME_MAX_EDGE = 1920f
         private const val PAUSED_FRAME_REDRAW_MS = 150L
         private const val SETTINGS_WATCH_MS = 1_000L
