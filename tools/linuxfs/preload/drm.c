@@ -204,6 +204,47 @@ __attribute__((visibility("hidden"))) int bl_drm_gem_close(int fd, unsigned long
   return 1;
 }
 
+/* Kernel ABI of DRM_IOCTL_VERSION (drm.h). */
+struct drm_version_abi {
+  int version_major;
+  int version_minor;
+  int version_patchlevel;
+  size_t name_len;
+  char *name;
+  size_t date_len;
+  char *date;
+  size_t desc_len;
+  char *desc;
+};
+#define DRM_VERSION_IOCTL _IOWR('d', 0x00, struct drm_version_abi)
+
+static void copy_out(char *dst, size_t *len, const char *src) {
+  size_t n = 0;
+  while (src[n]) n++;
+  if (dst && *len) {
+    for (size_t i = 0; i < n && i < *len; i++) dst[i] = src[i];
+  }
+  *len = n;
+}
+
+/* suitaw: the stand-in render node is KGSL, so DRM_IOCTL_VERSION fails on it. Chromium/Electron
+ * (VS Code, with its own bundled libdrm) treats that as fatal ("Can't get version for device") and
+ * its GPU process dies until the app exits. Answer for the stand-in only; real DRM nodes are untouched. */
+__attribute__((visibility("hidden"))) int bl_drm_version(int fd, unsigned long request, void *arg, int *rc) {
+  if (request != DRM_VERSION_IOCTL || !arg || !is_kgsl(fd)) {
+    return 0;
+  }
+  struct drm_version_abi *v = arg;
+  v->version_major = 1;
+  v->version_minor = 0;
+  v->version_patchlevel = 0;
+  copy_out(v->name, &v->name_len, "kgsl");
+  copy_out(v->date, &v->date_len, "20260101");
+  copy_out(v->desc, &v->desc_len, "DroidDeck KGSL render node stand-in");
+  *rc = 0;
+  return 1;
+}
+
 static void drm_lock_before_fork(void) { pthread_mutex_lock(&lock); }
 static void drm_unlock_after_fork(void) { pthread_mutex_unlock(&lock); }
 static void drm_reset_after_fork(void) { pthread_mutex_init(&lock, NULL); }
