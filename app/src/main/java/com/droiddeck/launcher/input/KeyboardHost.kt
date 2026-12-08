@@ -52,7 +52,11 @@ class KeyboardHost(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val visible = insets.isVisible(WindowInsets.Type.ime())
             if (visible != imeShowing) {
+                val wasShowing = imeShowing
                 imeShowing = visible
+                // suitaw: the user closed the IME (back gesture / hide key) — on R+ that skips onKeyPreIme,
+                // so `shown` stayed true and the next tap into a text field never popped it again.
+                if (wasShowing && !visible && shown) hide()
                 onImeChanged?.invoke(visible)
             }
         }
